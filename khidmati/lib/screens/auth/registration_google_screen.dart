@@ -96,11 +96,7 @@ class _RegistrationGoogleScreenState extends State<RegistrationGoogleScreen> {
     try {
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: googleRedirectUrl(
-          accountType: widget.accountType,
-          category: widget.category,
-          businessName: isBusiness ? businessName : null,
-        ),
+        redirectTo: googleRedirectUrl(),
       );
     } on AuthException catch (error) {
       if (!mounted) return;
