@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/google_auth.dart';
+import '../../core/utils/pending_registration.dart';
 import '../home/home_screen.dart';
 import 'location_screen.dart';
 
@@ -94,6 +95,12 @@ class _RegistrationGoogleScreenState extends State<RegistrationGoogleScreen> {
     }
     setState(() => isSigningIn = true);
     try {
+      await PendingRegistration.save(
+        accountType: widget.accountType,
+        category: widget.category,
+        businessName: isBusiness ? businessName : null,
+      );
+
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: googleRedirectUrl(),
