@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/account_types.dart';
+import 'map_picker_screen.dart';
+
+import 'package:latlong2/latlong.dart';
+
 import 'profile_setup_screen.dart';
 
 class LocationScreen extends StatefulWidget {
@@ -26,6 +31,7 @@ class _LocationScreenState extends State<LocationScreen> {
   String governorate = 'البصرة';
   String district = 'أم قصر';
   Position? position;
+  LatLng? selectedMapLocation;
   bool isLocating = false;
 
   static const districtsByGovernorate = {
@@ -58,7 +64,10 @@ class _LocationScreenState extends State<LocationScreen> {
       }
       final currentPosition = await Geolocator.getCurrentPosition();
       if (!mounted) return;
-      setState(() => position = currentPosition);
+      setState(() {
+        position = currentPosition;
+        selectedMapLocation = null;
+      });
     } on Exception {
       _showLocationError('تعذر تحديد موقعك. اختر المحافظة والقضاء يدوياً');
     } finally {
@@ -72,7 +81,31 @@ class _LocationScreenState extends State<LocationScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> openMapPicker() async {
+    final result = await Navigator.push<LatLng>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPickerScreen(
+          initialLatitude: selectedMapLocation?.latitude ?? position?.latitude,
+          initialLongitude:
+              selectedMapLocation?.longitude ?? position?.longitude,
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      setState(() => selectedMapLocation = result);
+    }
+  }
+
   void continueNext() {
+    if (AccountTypes.isProvider(widget.accountType) &&
+        selectedMapLocation == null &&
+        position == null) {
+      _showLocationError('يرجى تحديد موقعك قبل متابعة التسجيل');
+      return;
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -83,8 +116,8 @@ class _LocationScreenState extends State<LocationScreen> {
           accountType: widget.accountType,
           category: widget.category,
           businessName: widget.businessName,
-          latitude: position?.latitude,
-          longitude: position?.longitude,
+          latitude: selectedMapLocation?.latitude ?? position?.latitude,
+          longitude: selectedMapLocation?.longitude ?? position?.longitude,
         ),
       ),
     );
@@ -194,6 +227,22 @@ class _LocationScreenState extends State<LocationScreen> {
               ),
 
               const Spacer(),
+
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: openMapPicker,
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(
+                    selectedMapLocation == null
+                        ? 'اختيار الموقع على الخريطة'
+                        : 'تم اختيار الموقع على الخريطة ✓',
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 12),
 
               SizedBox(
                 width: double.infinity,
