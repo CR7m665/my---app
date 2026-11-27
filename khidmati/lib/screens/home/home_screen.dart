@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'business_list_screen.dart';
+import 'cart_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String name;
@@ -25,14 +27,26 @@ class _HomeScreenState extends State<HomeScreen> {
   int selectedTab = 0;
 
   static const services = [
-    _Service(Icons.handyman_rounded, 'طلب عامل خدمات منزلية'),
-    _Service(Icons.shopping_cart_rounded, 'تسوق'),
     _Service(Icons.restaurant_rounded, 'طلب طعام'),
-    _Service(Icons.local_taxi_rounded, 'طلب تكسي'),
-    _Service(Icons.delivery_dining_rounded, 'طلب دلفري حر'),
+    _Service(Icons.shopping_bag_rounded, 'تسوق'),
+    _Service(Icons.handyman_rounded, 'عمال خدماتي'),
+    _Service(Icons.local_taxi_rounded, 'تكسي'),
+    _Service(Icons.delivery_dining_rounded, 'دلفري حر'),
+    _Service(Icons.local_hospital_rounded, 'العيادات الصحية'),
   ];
 
   void openService(_Service service) {
+    if (service.title == 'طلب طعام' || service.title == 'تسوق') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              BusinessListScreen(restaurants: service.title == 'طلب طعام'),
+        ),
+      );
+      return;
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -46,11 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final pages = [
       _homeContent(),
-      const SimplePage(
-        title: 'السلة',
-        message: 'ما عندك عناصر بالسلة حالياً.',
-        icon: Icons.shopping_basket_outlined,
-      ),
+      const CartScreen(),
       AccountPage(
         name: widget.name,
         accountType: widget.accountType,
@@ -90,90 +100,119 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _homeContent() {
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          color: AppTheme.green,
-          child: Row(
-            children: [
-              const CircleAvatar(
-                backgroundColor: Colors.white,
-                child: Icon(Icons.person, color: AppTheme.green),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'أهلاً ${widget.name}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            color: AppTheme.green,
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  backgroundColor: Colors.white,
+                  child: Icon(Icons.person, color: AppTheme.green),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'أهلاً ${widget.name}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    Text(
-                      widget.accountDetail == null
-                          ? widget.accountType
-                          : '${widget.accountType} • ${widget.accountDetail}',
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                  ],
+                      Text(
+                        widget.accountDetail == null
+                            ? widget.accountType
+                            : '${widget.accountType} • ${widget.accountDetail}',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(Icons.location_on, color: Colors.white),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  widget.location,
-                  style: const TextStyle(color: Colors.white),
-                  overflow: TextOverflow.ellipsis,
+                const Icon(Icons.location_on, color: Colors.white),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    widget.location,
+                    style: const TextStyle(color: Colors.white),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              'شنو تحتاج اليوم؟',
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+              ],
             ),
           ),
-        ),
-        Expanded(
-          child: ListView.separated(
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                'شنو تحتاج اليوم؟',
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 0.95,
+            ),
             itemCount: services.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
               final service = services[index];
-              return Card(
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+
+              return InkWell(
+                onTap: () => openService(service),
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: AppTheme.green.withValues(alpha: 0.25),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-                  leading: Icon(service.icon, size: 30, color: AppTheme.green),
-                  title: Text(
-                    service.title,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(service.icon, color: AppTheme.green, size: 36),
+                      const SizedBox(height: 10),
+                      Text(
+                        service.title,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
-                  subtitle: const Text('اضغط لفتح الخدمة'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => openService(service),
                 ),
               );
             },
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

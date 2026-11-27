@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/pending_registration.dart';
+import 'auth_gate.dart';
+import '../providers/provider_home_screen.dart';
 
 class ProviderStatusScreen extends StatefulWidget {
   const ProviderStatusScreen({super.key});
@@ -36,14 +39,28 @@ class _ProviderStatusScreenState extends State<ProviderStatusScreen> {
 
       final result = await Supabase.instance.client
           .from('provider_registrations')
-          .select('status')
+          .select('status, account_type')
           .eq('user_id', user.id)
           .maybeSingle();
 
       if (!mounted) return;
 
+      final newStatus = result?['status'] as String? ?? 'not_submitted';
+
+      if (newStatus == 'approved') {
+        final accountType = result?['account_type'] as String? ?? 'worker';
+
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) => ProviderHomeScreen(accountType: accountType),
+          ),
+          (route) => false,
+        );
+        return;
+      }
+
       setState(() {
-        status = result?['status'] as String? ?? 'not_submitted';
+        status = newStatus;
       });
     } catch (e) {
       if (!mounted) return;
@@ -60,9 +77,7 @@ class _ProviderStatusScreenState extends State<ProviderStatusScreen> {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final isPending = status == 'pending';
@@ -72,26 +87,26 @@ class _ProviderStatusScreenState extends State<ProviderStatusScreen> {
     final IconData icon = isPending
         ? Icons.hourglass_top_rounded
         : isApproved
-            ? Icons.verified_rounded
-            : isRejected
-                ? Icons.cancel_outlined
-                : Icons.assignment_outlined;
+        ? Icons.verified_rounded
+        : isRejected
+        ? Icons.cancel_outlined
+        : Icons.assignment_outlined;
 
     final String title = isPending
         ? 'طلبك قيد المراجعة'
         : isApproved
-            ? 'تمت الموافقة على حسابك'
-            : isRejected
-                ? 'طلب التسجيل يحتاج مراجعة'
-                : 'لم يتم تقديم طلب التسجيل';
+        ? 'تمت الموافقة على حسابك'
+        : isRejected
+        ? 'طلب التسجيل يحتاج مراجعة'
+        : 'لم يتم تقديم طلب التسجيل';
 
     final String description = isPending
         ? 'استلم فريق خدماتي طلبك، وسيتم مراجعته قبل تفعيل حسابك.'
         : isApproved
-            ? 'تم قبول طلبك. سيتم تجهيز لوحة خدماتك.'
-            : isRejected
-                ? 'يرجى التواصل مع إدارة خدماتي لمعرفة التفاصيل.'
-                : 'أكمل معلومات التسجيل حتى تتمكن من تقديم طلبك.';
+        ? 'تم قبول طلبك. سيتم تجهيز لوحة خدماتك.'
+        : isRejected
+        ? 'يرجى التواصل مع إدارة خدماتي لمعرفة التفاصيل.'
+        : 'أكمل معلومات التسجيل حتى تتمكن من تقديم طلبك.';
 
     return Scaffold(
       appBar: AppBar(title: const Text('حالة التسجيل')),
@@ -128,6 +143,14 @@ class _ProviderStatusScreenState extends State<ProviderStatusScreen> {
               TextButton(
                 onPressed: () async {
                   await Supabase.instance.client.auth.signOut();
+                  await PendingRegistration.clear();
+
+                  if (!mounted) return;
+
+                  Navigator.of(this.context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const AuthGate()),
+                    (route) => false,
+                  );
                 },
                 child: const Text('تسجيل الخروج'),
               ),

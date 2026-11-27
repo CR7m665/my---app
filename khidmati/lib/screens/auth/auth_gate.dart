@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../home/home_screen.dart';
+import '../admin/admin_dashboard_screen.dart';
+import '../providers/provider_registration_screen.dart';
+import '../providers/provider_home_screen.dart';
+import '../../core/utils/account_types.dart';
+import '../../core/utils/pending_registration.dart';
+import 'provider_status_screen.dart';
 import 'location_screen.dart';
 import 'login_screen.dart';
 
@@ -47,83 +53,182 @@ class _AuthGateState extends State<AuthGate> {
   }
 }
 
-class _ProfileLoader extends StatelessWidget {
+class _ProfileLoader extends StatefulWidget {
   final User user;
 
   const _ProfileLoader({super.key, required this.user});
 
-  String _displayAccountType(String? type) {
-    switch (type) {
-      case 'customer':
-        return 'زبون';
-      case 'worker':
-        return 'عامل خدمات منزلية';
-      case 'business':
-        return 'مطعم أو محل';
-      case 'delivery':
-        return 'عامل توصيل طلبات';
-      case 'taxi':
-        return 'سائق تكسي';
-      default:
-        return type ?? 'زبون';
-    }
+  @override
+  State<_ProfileLoader> createState() => _ProfileLoaderState();
+}
+
+class _ProfileLoaderState extends State<_ProfileLoader> {
+  late final Future<Map<String, dynamic>> _data;
+
+  @override
+  void initState() {
+    super.initState();
+    _data = _loadData();
+  }
+
+  Future<Map<String, dynamic>> _loadData() async {
+    final supabase = Supabase.instance.client;
+
+    final profile = await supabase
+        .from('profiles')
+        .select(
+          'full_name, account_type, governorate, district, latitude, longitude',
+        )
+        .eq('id', widget.user.id)
+        .maybeSingle();
+
+    final registration = await supabase
+        .from('provider_registrations')
+        .select('status, account_type, profession, business_name')
+        .eq('user_id', widget.user.id)
+        .maybeSingle();
+
+    final adminRole = await supabase
+        .from('admin_roles')
+        .select('role')
+        .eq('user_id', widget.user.id)
+        .maybeSingle();
+
+    final pending = await PendingRegistration.load();
+
+    return {
+      'profile': profile,
+      'registration': registration,
+      'pending': pending,
+      'adminRole': adminRole?['role'],
+    };
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: _loadProfile(),
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _data,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Text(
+                'تعذر تحميل معلومات الحساب. تحقق من الإنترنت وأعد فتح التطبيق.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+
+        if (!snapshot.hasData) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
-        final profile = snapshot.data;
-        if (profile != null) {
-          final name = (profile['full_name'] as String?)?.trim() ?? '';
-          final governorate = (profile['governorate'] as String?)?.trim() ?? '';
-          final district = (profile['district'] as String?)?.trim() ?? '';
+        final data = snapshot.data!;
 
-          if (name.isNotEmpty &&
-              governorate.isNotEmpty &&
-              district.isNotEmpty) {
-            return HomeScreen(
-              name: name,
-              accountType: _displayAccountType(
-                profile['account_type'] as String?,
-              ),
-              accountDetail:
-                  user.userMetadata?['category'] as String? ??
-                  user.userMetadata?['business_name'] as String?,
-              location: '$governorate - $district',
-            );
-          }
+        if (data['adminRole'] == 'super_admin') {
+          return const AdminDashboardScreen();
         }
 
-        final metadata = user.userMetadata ?? {};
+        final profile = data['profile'] as Map<String, dynamic>?;
+        final registration = data['registration'] as Map<String, dynamic>?;
+        final pending = data['pending'] as Map<String, String?>;
+
+        final metadata = widget.user.userMetadata ?? {};
+
+        final savedType = AccountTypes.normalize(
+          profile?['account_type'] as String?,
+        );
+        final pendingType = AccountTypes.normalize(pending['accountType']);
+
+        final registrationType = AccountTypes.normalize(
+          registration?['account_type'] as String?,
+        );
+
+        final hasCompletedCustomerProfile =
+            savedType == AccountTypes.customer &&
+            ((profile?['full_name'] as String?)?.trim().isNotEmpty ?? false) &&
+            ((profile?['governorate'] as String?)?.trim().isNotEmpty ??
+                false) &&
+            ((profile?['district'] as String?)?.trim().isNotEmpty ?? false);
+
+        final type = registration != null
+            ? registrationType
+            : AccountTypes.isProvider(savedType)
+            ? savedType
+            : hasCompletedCustomerProfile
+            ? AccountTypes.customer
+            : pendingType;
+
+        final category =
+            pending['category'] ??
+            metadata['category'] as String? ??
+            registration?['profession'] as String?;
+
+        final businessName =
+            pending['businessName'] ??
+            metadata['business_name'] as String? ??
+            registration?['business_name'] as String?;
+
+        final businessCategory =
+            registration?['business_category'] as String? ??
+            (AccountTypes.normalize(pending['accountType']) ==
+                    AccountTypes.business
+                ? pending['accountType']
+                : null);
+
+        final name = (profile?['full_name'] as String?)?.trim() ?? '';
+        final governorate = (profile?['governorate'] as String?)?.trim() ?? '';
+        final district = (profile?['district'] as String?)?.trim() ?? '';
+
+        if (AccountTypes.isProvider(type)) {
+          if (name.isEmpty || governorate.isEmpty || district.isEmpty) {
+            return LocationScreen(
+              phone: widget.user.phone ?? '',
+              accountType: type,
+              category: category,
+              businessName: businessName,
+            );
+          }
+
+          if (registration != null) {
+            if (registration['status'] == 'approved') {
+              return ProviderHomeScreen(accountType: type);
+            }
+
+            return const ProviderStatusScreen();
+          }
+
+          return ProviderRegistrationScreen(
+            accountType: type,
+            category: type == AccountTypes.business
+                ? businessCategory
+                : category,
+            businessName: businessName,
+            initialName: name,
+            latitude: (profile?['latitude'] as num?)?.toDouble(),
+            longitude: (profile?['longitude'] as num?)?.toDouble(),
+          );
+        }
+
+        if (name.isNotEmpty && governorate.isNotEmpty && district.isNotEmpty) {
+          return HomeScreen(
+            name: name,
+            accountType: AccountTypes.displayName(type),
+            accountDetail:
+                metadata['category'] as String? ??
+                metadata['business_name'] as String?,
+            location: '$governorate - $district',
+          );
+        }
+
         return LocationScreen(
-          phone: user.phone ?? '',
-          accountType: metadata['account_type'] as String?,
-          category: metadata['category'] as String?,
-          businessName: metadata['business_name'] as String?,
+          phone: widget.user.phone ?? '',
+          accountType: AccountTypes.customer,
         );
       },
     );
-  }
-
-  Future<Map<String, dynamic>?> _loadProfile() async {
-    try {
-      final result = await Supabase.instance.client
-          .from('profiles')
-          .select('full_name, account_type, governorate, district')
-          .eq('id', user.id)
-          .maybeSingle();
-
-      return result;
-    } on PostgrestException {
-      return null;
-    }
   }
 }

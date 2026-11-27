@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/account_types.dart';
+import '../providers/provider_registration_screen.dart';
 import '../home/home_screen.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
@@ -190,7 +192,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         await supabase.from('worker_profiles').upsert({
           'user_id': user.id,
           'profession': profession,
-          'is_open': true,
+          'is_open': false,
           'is_verified': false,
           'latitude': widget.latitude,
           'longitude': widget.longitude,
@@ -211,6 +213,23 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       );
 
       if (!mounted) return;
+
+      if (AccountTypes.isProvider(type)) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) => ProviderRegistrationScreen(
+              accountType: type,
+              category: widget.category,
+              businessName: widget.businessName,
+              initialName: name,
+              latitude: widget.latitude,
+              longitude: widget.longitude,
+            ),
+          ),
+          (route) => false,
+        );
+        return;
+      }
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(

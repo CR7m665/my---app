@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color green = Color(0xFF0A8F55);
-  static const Color darkGreen = Color(0xFF066B40);
+  static const Color green = Color(0xFF00B900);
+  static const Color darkGreen = Color(0xFF008500);
   static const Color background = Color(0xFFF7F8FA);
 
   static ThemeData lightTheme() {
@@ -32,10 +32,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(
-            color: green,
-            width: 2,
-          ),
+          borderSide: const BorderSide(color: green, width: 2),
         ),
       ),
     );

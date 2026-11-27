@@ -6,8 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/google_auth.dart';
 import '../../core/utils/pending_registration.dart';
-import '../home/home_screen.dart';
-import 'location_screen.dart';
+import 'auth_gate.dart';
 
 class RegistrationGoogleScreen extends StatefulWidget {
   final String accountType;
@@ -55,32 +54,9 @@ class _RegistrationGoogleScreenState extends State<RegistrationGoogleScreen> {
 
   void _continueAfterSignIn(Session session) {
     if (!mounted) return;
-    final user = session.user;
-    final metadata = user.userMetadata ?? {};
-    final name = metadata['full_name'] as String?;
-    final governorate = metadata['governorate'] as String?;
-    final district = metadata['district'] as String?;
 
-    final Widget destination;
-    if (name != null && governorate != null && district != null) {
-      destination = HomeScreen(
-        name: name,
-        accountType: metadata['account_type'] as String? ?? 'زبون',
-        accountDetail:
-            metadata['category'] as String? ??
-            metadata['business_name'] as String?,
-        location: '$governorate - $district',
-      );
-    } else {
-      destination = LocationScreen(
-        phone: user.phone ?? '',
-        accountType: widget.accountType,
-        category: widget.category,
-        businessName: isBusiness ? businessNameController.text.trim() : null,
-      );
-    }
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => destination),
+      MaterialPageRoute(builder: (_) => const AuthGate()),
       (route) => false,
     );
   }
